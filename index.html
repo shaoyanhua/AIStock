@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>股票智能监控系统 — AI 驱动</title>
+<style>
+  :root {
+    --bg: #0d1520;
+    --bg-card: #151e2b;
+    --bg-card-hover: #1a2535;
+    --border: #1f2d3d;
+    --text: #e2e8f0;
+    --text-secondary: #8899aa;
+    --green: #00d4aa;
+    --green-bg: rgba(0,212,170,0.12);
+    --green-border: rgba(0,212,170,0.35);
+    --red: #ff4757;
+    --red-bg: rgba(255,71,87,0.12);
+    --red-border: rgba(255,71,87,0.35);
+    --amber: #f0a030;
+    --amber-bg: rgba(240,160,48,0.12);
+    --amber-border: rgba(240,160,48,0.35);
+    --gray: #64748b;
+    --accent: #3b82f6;
+    --accent-bg: rgba(59,130,246,0.12);
+    --radius: 10px;
+    --transition: 0.25s ease;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse at 20% 20%, rgba(59,130,246,0.04) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 80%, rgba(0,212,170,0.03) 0%, transparent 60%);
+  }
+  .header {
+    display:flex; align-items:center; gap:16px; padding:16px 24px;
+    background: var(--bg-card); border-bottom:1px solid var(--border);
+    position:sticky; top:0; z-index:100; backdrop-filter:blur(12px);
+  }
+  .header .logo { font-size:20px; font-weight:700; letter-spacing:-0.5px; color:var(--text); white-space:nowrap; }
+  .header .logo span { color:var(--accent); }
+  .stock-input-wrap { display:flex; align-items:center; gap:6px; flex:1; }
+  .stock-input {
+    flex:1; max-width:280px; padding:9px 14px; border-radius:8px; border:1px solid var(--border);
+    background:var(--bg); color:var(--text); font-size:15px; outline:none;
+    transition: var(--transition);
+  }
+  .stock-input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(59,130,246,0.2); }
+  .btn-add {
+    padding:7px 14px; border-radius:8px; border:1px solid var(--border);
+    background:var(--bg); color:var(--text-secondary); cursor:pointer;
+    font-size:18px; font-weight:700; line-height:1; transition: var(--transition);
+  }
+  .btn-add:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-bg); }
+  .preset-btns { display:flex; gap:6px; flex-wrap:wrap; }
+  .preset-btn {
+    position:relative; padding:6px 13px; border-radius:6px; border:1px solid var(--border);
+    background:var(--bg); color:var(--text-secondary); cursor:pointer;
+    font-size:13px; transition: var(--transition); white-space:nowrap;
+    display:inline-flex; align-items:center; gap:4px;
+  }
+  .preset-btn:hover { border-color:var(--accent); color:var(--text); background:var(--bg-card-hover); }
+  .preset-btn.active { border-color:var(--accent); color:var(--accent); background:var(--accent-bg); }
+  .preset-btn .btn-remove {
+    display:none; width:16px; height:16px; border-radius:50%; border:none;
+    background:transparent; color:var(--text-secondary); cursor:pointer;
+    font-size:12px; line-height:1; padding:0; margin-left:2px;
+    transition: var(--transition);
+  }
+  .preset-btn:hover .btn-remove { display:inline-flex; align-items:center; justify-content:center; }
+  .preset-btn .btn-remove:hover { background:rgba(255,71,87,0.2); color:var(--red); }
+  .preset-btn.default .btn-remove { display:none !important; }
+  .header-right { display:flex; align-items:center; gap:12px; margin-left:auto; }
+  .refresh-status {
+    font-size:11px; padding:4px 10px; border-radius:5px;
+    white-space:nowrap; flex-shrink:0;
+  }
+  .refresh-status.active { background:var(--green-bg); color:var(--green); }
+  .refresh-status.standby { background:var(--bg); color:var(--text-secondary); border:1px solid var(--border); }
+  .btn-refresh {
+    padding:9px 22px; border-radius:8px; border:none;
+    background:var(--accent); color:#fff; font-size:14px; font-weight:600;
+    cursor:pointer; transition: var(--transition); white-space:nowrap;
+    display:flex; align-items:center; gap:6px;
+  }
+  .btn-refresh:hover { background:#2563eb; transform:translateY(-1px); box-shadow:0 4px 12px rgba(59,130,246,0.35); }
+  .btn-refresh:active { transform:translateY(0); }
+  .btn-refresh.loading { pointer-events:none; opacity:0.7; }
+  .model-tier-toggle { display:flex; border-radius:7px; overflow:hidden; border:1px solid var(--border); }
+  .tier-btn {
+    padding:6px 12px; border:none; background:var(--bg); color:var(--text-secondary);
+    font-size:12px; cursor:pointer; transition:var(--transition); white-space:nowrap;
+    font-family:inherit;
+  }
+  .tier-btn.active { background:var(--accent); color:#fff; }
+  .tier-btn:not(.active):hover { background:var(--bg-card-hover); color:var(--text); }
+  .spinner { display:none; width:16px; height:16px; border:2px solid rgba(255,255,255,0.3); border-top-color:#fff; border-radius:50%; animation:spin 0.7s linear infinite; }
+  .btn-refresh.loading .spinner { display:inline-block; }
+  .btn-refresh.loading .btn-icon { display:none; }
+  .update-time { font-size:12px; color:var(--text-secondary); }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* Main Content */
+  .main { max-width:1200px; margin:0 auto; padding:20px 24px; }
+  .last-update-bar { font-size:12px; color:var(--text-secondary); margin-bottom:16px; }
+  .last-update-bar .cached-badge { display:inline-block; padding:2px 8px; border-radius:4px; background:var(--amber-bg); color:var(--amber); font-size:11px; margin-left:8px; }
+
+  /* Alert Banner */
+  .alert-banner {
+    display:none; padding:14px 20px; border-radius:var(--radius); margin-bottom:16px;
+    background:linear-gradient(135deg, rgba(255,71,87,0.18), rgba(255,71,87,0.08));
+    border:2px solid var(--red); animation:pulse-alert 2s ease-in-out infinite;
+  }
+  .alert-banner.visible { display:block; }
+  .alert-banner .alert-title { font-size:15px; font-weight:700; color:var(--red); margin-bottom:4px; }
+  .alert-banner .alert-detail { font-size:13px; color:var(--text); }
+  @keyframes pulse-alert {
+    0%,100% { box-shadow:0 0 12px rgba(255,71,87,0.3); }
+    50% { box-shadow:0 0 28px rgba(255,71,87,0.6); }
+  }
+
+  /* Grid */
+  .dashboard { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:768px) { .dashboard { grid-template-columns:1fr; } }
+
+  .card {
+    background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius);
+    padding:20px; transition: var(--transition);
+  }
+  .card-header { display:flex; align-items:center; gap:8px; margin-bottom:14px; }
+  .card-header .card-icon { font-size:18px; }
+  .card-header .card-title { font-size:14px; font-weight:600; color:var(--text); letter-spacing:0.3px; }
+
+  /* Signal Card */
+  .signal-card { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:240px; }
+  #signalCardDS { border-top: 3px solid var(--accent); }
+  #signalCardGM { border-top: 3px solid #a78bfa; }
+  .signal-badge {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:130px; height:130px; border-radius:50%; font-size:38px; font-weight:800;
+    letter-spacing:2px; transition: var(--transition);
+  }
+  .signal-badge.big-buy  { background:linear-gradient(135deg,#00d4aa,#00a88a); color:#fff; box-shadow:0 0 40px rgba(0,212,170,0.45); }
+  .signal-badge.buy-half  { background:linear-gradient(135deg,#7bed9f,#2ed573); color:#fff; box-shadow:0 0 25px rgba(46,213,115,0.3); }
+  .signal-badge.buy      { background:linear-gradient(135deg,#2ed573,#1ea857); color:#fff; box-shadow:0 0 30px rgba(46,213,115,0.35); }
+  .signal-badge.hold     { background:linear-gradient(135deg,#f0a030,#d4891a); color:#fff; box-shadow:0 0 30px rgba(240,160,48,0.35); }
+  .signal-badge.wait     { background:linear-gradient(135deg,#64748b,#475569); color:#fff; box-shadow:0 0 20px rgba(100,116,139,0.3); }
+  .signal-badge.sell-half { background:linear-gradient(135deg,#ffa502,#ff6348); color:#fff; box-shadow:0 0 25px rgba(255,99,72,0.3); }
+  .signal-badge.sell     { background:linear-gradient(135deg,#ff6348,#e04a2f); color:#fff; box-shadow:0 0 30px rgba(255,99,72,0.35); }
+  .signal-badge.urgent   { background:linear-gradient(135deg,#ff4757,#d63447); color:#fff; box-shadow:0 0 45px rgba(255,71,87,0.5); animation:pulse-urgent 1.2s ease-in-out infinite; }
+  @keyframes pulse-urgent {
+    0%,100% { box-shadow:0 0 45px rgba(255,71,87,0.5); }
+    50% { box-shadow:0 0 70px rgba(255,71,87,0.8); }
+  }
+  .signal-label { font-size:13px; color:var(--text-secondary); margin-top:14px; letter-spacing:1px; }
+  .signal-source { font-size:10px; color:var(--text-secondary); margin-top:2px; opacity:0.6; }
+  .signal-desc { font-size:12px; color:var(--text-secondary); margin-top:4px; }
+
+  /* Price Card */
+  .price-card {}
+  .stock-name { font-size:18px; font-weight:700; }
+  .stock-code { font-size:12px; color:var(--text-secondary); margin-left:6px; }
+  .price-main { font-size:42px; font-weight:800; letter-spacing:-1px; margin:8px 0 4px; }
+  .price-change { font-size:16px; font-weight:600; }
+  .price-change.up { color:var(--green); }
+  .price-change.down { color:var(--red); }
+  .price-detail { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px; font-size:13px; }
+  .price-detail .item { }
+  .price-detail .item .lbl { color:var(--text-secondary); }
+  .price-detail .item .val { font-weight:600; margin-top:2px; }
+
+  /* Trend Card */
+  .trend-card {}
+  .trend-canvas-wrap { width:100%; height:200px; border-radius:6px; overflow:hidden; background:var(--bg); }
+  #trendCanvas { width:100%; height:100%; }
+
+  /* News Card */
+  .news-card { grid-column:1/-1; }
+  .news-list { list-style:none; }
+  .news-list li { padding:10px 0; border-bottom:1px solid var(--border); font-size:14px; line-height:1.5; }
+  .news-list li:last-child { border-bottom:none; }
+  .news-list li::before { content:"●"; color:var(--accent); font-size:8px; margin-right:10px; vertical-align:middle; }
+  .news-empty { color:var(--text-secondary); text-align:center; padding:20px; }
+
+  /* Analysis Card */
+  .analysis-card-ds { border-top: 3px solid var(--accent); }
+  .analysis-card-gm { border-top: 3px solid #a78bfa; }
+  .analysis-content { font-size:14px; line-height:1.8; color:var(--text); }
+  .analysis-content h2,.analysis-content h3,.analysis-content h4 { color:var(--accent); margin:14px 0 6px; font-size:15px; }
+  .analysis-content strong { color:var(--text); }
+  .analysis-content ul,.analysis-content ol { padding-left:20px; margin:6px 0; }
+  .analysis-content li { margin:3px 0; }
+  .analysis-content em { color:var(--red); font-style:normal; font-weight:600; }
+
+  /* States */
+  .empty-state { text-align:center; padding:60px 20px; color:var(--text-secondary); }
+  .empty-state .empty-icon { font-size:48px; margin-bottom:12px; }
+  .empty-state .empty-text { font-size:15px; }
+  .error-state { padding:16px; border-radius:var(--radius); background:var(--red-bg); border:1px solid var(--red-border); color:var(--red); font-size:14px; }
+  .loading-skeleton { animation:skeleton-pulse 1.5s ease-in-out infinite; }
+  @keyframes skeleton-pulse {
+    0%,100% { opacity:1; }
+    50% { opacity:0.4; }
+  }
+
+  /* Trade Buttons */
+  .trade-btns { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; justify-content:center; }
+  .trade-btn {
+    padding:7px 16px; border-radius:6px; border:1px solid; cursor:pointer;
+    font-size:12px; font-weight:600; transition:var(--transition);
+    display:flex; align-items:center; gap:4px;
+  }
+  .trade-btn.buy { background:var(--green-bg); border-color:var(--green-border); color:var(--green); }
+  .trade-btn.buy:hover { background:rgba(0,212,170,0.25); box-shadow:0 0 12px rgba(0,212,170,0.3); }
+  .trade-btn.sell { background:var(--red-bg); border-color:var(--red-border); color:var(--red); }
+  .trade-btn.sell:hover { background:rgba(255,71,87,0.25); box-shadow:0 0 12px rgba(255,71,87,0.3); }
+  .trade-btn.hold { background:var(--bg); border-color:var(--border); color:var(--text-secondary); }
+  .trade-btn.hold:hover { border-color:var(--text-secondary); color:var(--text); }
+  .trade-btn:disabled { opacity:0.4; pointer-events:none; }
+  .trade-feedback { font-size:11px; margin-top:6px; text-align:center; min-height:18px; }
+
+  /* Portfolio Card */
+  .portfolio-card { grid-column:1/-1; border-top:3px solid var(--amber); }
+  .portfolio-summary { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:16px; }
+  @media (max-width:768px) { .portfolio-summary { grid-template-columns:repeat(2,1fr); } }
+  .portfolio-stat { text-align:center; padding:12px 8px; background:var(--bg); border-radius:8px; }
+  .portfolio-stat .stat-val { font-size:22px; font-weight:700; }
+  .portfolio-stat .stat-lbl { font-size:11px; color:var(--text-secondary); margin-top:4px; }
+  .portfolio-stat .stat-val.up { color:var(--green); }
+  .portfolio-stat .stat-val.down { color:var(--red); }
+
+  .holdings-table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
+  .holdings-table th { text-align:left; color:var(--text-secondary); font-weight:500; padding:8px 6px; border-bottom:1px solid var(--border); font-size:11px; }
+  .holdings-table td { padding:8px 6px; border-bottom:1px solid var(--border); }
+  .holdings-table .up { color:var(--green); }
+  .holdings-table .down { color:var(--red); }
+  .holdings-empty { text-align:center; color:var(--text-secondary); padding:16px; font-size:13px; }
+
+  .trade-history { max-height:260px; overflow-y:auto; margin-top:8px; }
+  .trade-history-item { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--border); font-size:13px; }
+  .trade-history-item .tag { padding:2px 8px; border-radius:4px; font-size:11px; font-weight:600; }
+  .trade-history-item .tag.buy { background:var(--green-bg); color:var(--green); }
+  .trade-history-item .tag.sell { background:var(--red-bg); color:var(--red); }
+
+  .btn-reset { padding:6px 12px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text-secondary); cursor:pointer; font-size:11px; transition:var(--transition); }
+  .btn-reset:hover { border-color:var(--red); color:var(--red); }
+  .section-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .section-header .section-title { font-size:13px; font-weight:600; color:var(--text); }
+
+  /* Footer */
+  .footer { text-align:center; padding:20px; font-size:11px; color:var(--text-secondary); border-top:1px solid var(--border); margin-top:20px; }
+
+  /* Responsive */
+  @media (max-width:768px) {
+    .header { flex-wrap:wrap; gap:10px; padding:12px 16px; }
+    .header .logo { font-size:17px; }
+    .stock-input { max-width:100%; }
+    .header-right { margin-left:0; width:100%; justify-content:space-between; }
+    .dashboard { grid-template-columns:1fr; }
+    .signal-card { grid-row:span 1; min-height:180px; }
+    .signal-badge { width:100px; height:100px; font-size:28px; }
+    .price-main { font-size:32px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="logo">📊 智<span>股</span>AI</div>
+  <div class="stock-input-wrap">
+    <input class="stock-input" id="stockInput" type="text" value="中天科技" placeholder="输入股票名称/代码，回车添加…">
+    <button class="btn-add" id="btnAdd" title="添加股票">＋</button>
+  </div>
+  <div class="preset-btns" id="presetBtns"></div>
+  <div class="header-right">
+    <span class="refresh-status" id="autoRefreshStatus">自动刷新</span>
+    <div class="model-tier-toggle" id="modelTierToggle">
+      <button class="tier-btn active" data-tier="fast">⚡ 快速</button>
+      <button class="tier-btn" data-tier="pro">🧠 强力</button>
+    </div>
+    <button class="btn-refresh" id="btnRefresh" onclick="doRefresh()">
+      <span class="btn-icon">🔄</span>
+      <span>刷新分析</span>
+      <div class="spinner"></div>
+    </button>
+  </div>
+</header>
+
+<div class="main">
+  <!-- Alert Banner -->
+  <div class="alert-banner" id="alertBanner">
+    <div class="alert-title">&#9888;&#65039; 紧急警告：10分钟内跌幅超过2%！</div>
+    <div class="alert-detail" id="alertDetail"></div>
+  </div>
+
+  <!-- Last update info -->
+  <div class="last-update-bar">
+    上次更新：<span id="lastUpdate">—</span>
+    <span class="cached-badge" id="cachedBadge" style="display:none">缓存数据</span>
+  </div>
+
+  <!-- Dashboard Grid -->
+  <div class="dashboard" id="dashboard">
+    <!-- Signals Row — DeepSeek + Gemini side by side -->
+    <div class="signals-row" style="display:grid; grid-template-columns:1fr 1fr; gap:16px; grid-column:1/-1;">
+      <div class="card signal-card" id="signalCardDS">
+        <div class="card-header"><span class="card-title">DeepSeek 信号</span></div>
+        <div class="signal-badge" id="signalBadgeDS">—</div>
+        <div class="signal-label" id="signalLabelDS">等待分析…</div>
+        <div class="signal-desc" id="signalDescDS"></div>
+        <div class="trade-btns" id="tradeBtnsDS"></div>
+        <div class="trade-feedback" id="tradeFeedbackDS"></div>
+      </div>
+      <div class="card signal-card" id="signalCardGM">
+        <div class="card-header"><span class="card-title">Gemini 信号</span></div>
+        <div class="signal-badge" id="signalBadgeGM">—</div>
+        <div class="signal-label" id="signalLabelGM">等待分析…</div>
+        <div class="signal-desc" id="signalDescGM"></div>
+        <div class="trade-btns" id="tradeBtnsGM"></div>
+        <div class="trade-feedback" id="tradeFeedbackGM"></div>
+      </div>
+    </div>
+
+    <!-- Price -->
+    <div class="card price-card" id="priceCard">
+      <div class="card-header"><span class="card-icon">💹</span><span class="card-title">实时行情</span></div>
+      <div class="stock-name" id="stockNameDisplay">中天科技<span class="stock-code">600522</span></div>
+      <div class="price-main" id="priceMain">—</div>
+      <div class="price-change" id="priceChange">等待数据…</div>
+      <div class="price-detail">
+        <div class="item"><div class="lbl">10分钟最高</div><div class="val" id="priceHigh">—</div></div>
+        <div class="item"><div class="lbl">10分钟最低</div><div class="val" id="priceLow">—</div></div>
+        <div class="item"><div class="lbl">走势方向</div><div class="val" id="trendDir">—</div></div>
+        <div class="item"><div class="lbl">跌幅警报</div><div class="val" id="dropWarn" style="color:var(--green)">无</div></div>
+      </div>
+    </div>
+
+    <!-- Trend Chart -->
+    <div class="card trend-card" id="trendCard">
+      <div class="card-header"><span class="card-icon">📈</span><span class="card-title">10分钟走势曲线</span></div>
+      <div class="trend-canvas-wrap"><canvas id="trendCanvas"></canvas></div>
+    </div>
+
+    <!-- News -->
+    <div class="card news-card" id="newsCard">
+      <div class="card-header"><span class="card-icon">📰</span><span class="card-title">今日消息摘要</span></div>
+      <ul class="news-list" id="newsList"><li class="news-empty">等待数据…</li></ul>
+    </div>
+
+    <!-- AI Analysis — DeepSeek + Gemini side by side -->
+    <div class="card analysis-card analysis-card-ds" id="analysisCardDS">
+      <div class="card-header"><span class="card-icon">🤖</span><span class="card-title">DeepSeek 分析</span></div>
+      <div class="analysis-content" id="analysisContentDS">
+        <div class="empty-state">
+          <div class="empty-icon">📡</div>
+          <div class="empty-text">等待 DeepSeek 分析结果…</div>
+        </div>
+      </div>
+    </div>
+    <div class="card analysis-card analysis-card-gm" id="analysisCardGM">
+      <div class="card-header"><span class="card-icon">🔮</span><span class="card-title">Gemini 分析</span></div>
+      <div class="analysis-content" id="analysisContentGM">
+        <div class="empty-state">
+          <div class="empty-icon">📡</div>
+          <div class="empty-text">等待 Gemini 分析结果…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Portfolio -->
+    <div class="card portfolio-card" id="portfolioCard">
+      <div class="section-header">
+        <span class="section-title">📊 虚拟交易账户</span>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="font-size:11px;color:var(--text-secondary);">初始本金 ¥300,000</span>
+          <button class="btn-reset" onclick="resetAccount()" title="重置账户">↺ 重置</button>
+        </div>
+      </div>
+      <div class="portfolio-summary">
+        <div class="portfolio-stat">
+          <div class="stat-val" id="totalAssets">¥300,000</div>
+          <div class="stat-lbl">总资产</div>
+        </div>
+        <div class="portfolio-stat">
+          <div class="stat-val" id="totalPnl" style="color:var(--text-secondary);">¥0</div>
+          <div class="stat-lbl">总盈亏</div>
+        </div>
+        <div class="portfolio-stat">
+          <div class="stat-val" id="availCash">¥300,000</div>
+          <div class="stat-lbl">可用资金</div>
+        </div>
+        <div class="portfolio-stat">
+          <div class="stat-val" id="marketValue" style="color:var(--text-secondary);">¥0</div>
+          <div class="stat-lbl">持仓市值</div>
+        </div>
+      </div>
+      <!-- Trade stats -->
+      <div style="display:flex;gap:20px;font-size:12px;color:var(--text-secondary);margin-bottom:12px;flex-wrap:wrap;">
+        <span>交易次数: <strong id="tradeCount">0</strong></span>
+        <span>买入: <strong id="buyCount" style="color:var(--green);">0</strong> 次</span>
+        <span>卖出: <strong id="sellCount" style="color:var(--red);">0</strong> 次</span>
+        <span>盈利: <strong id="winCount" style="color:var(--green);">0</strong> 笔</span>
+        <span>亏损: <strong id="loseCount" style="color:var(--red);">0</strong> 笔</span>
+      </div>
+      <!-- Holdings -->
+      <div class="section-header"><span class="section-title">持仓明细</span></div>
+      <div id="holdingsContainer">
+        <div class="holdings-empty">暂无持仓</div>
+      </div>
+      <!-- Trade History -->
+      <div class="section-header" style="margin-top:14px;"><span class="section-title">交易记录</span></div>
+      <div class="trade-history" id="tradeHistory">
+        <div class="holdings-empty">暂无交易</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer class="footer">智股AI · 基于 DeepSeek-Chat + Gemini Flash-Lite 双引擎驱动 · AI分析仅供参考，不构成投资建议 · 投资有风险，入市需谨慎</footer>
+
+<script>
+// ==================== CONFIG ====================
+const API_URL = '/api/chat';  // 由本地代理服务器转发到 DeepSeek API
+const API_KEY = '';  // API Key 由服务端注入，前端不暴露
+const MODEL = 'deepseek-chat + gemini-flash-lite';
+const STORAGE_KEY = 'stock_monitor_last_data';
+const TIER_STORAGE_KEY = 'stock_monitor_model_tier';
+
+// ==================== STATE ====================
+let currentStock = '中天科技';
+let lastResponseData = null;
+let isLoading = false;
+let autoRefreshTimer = null;
+let currentModelTier = localStorage.getItem(TIER_STORAGE_KEY) || 'fast';
+
+// ==================== DOM REFS ====================
+const $ = id => document.getElementById(id);
+const stockInput = $('stockInput');
+const btnRefresh = $('btnRefresh');
+const alertBanner = $('alertBanner');
+const alertDetail = $('alertDetail');
+const lastUpdate = $('lastUpdate');
+const cachedBadge = $('cachedBadge');
+const signalBadgeDS = $('signalBadgeDS');
+const signalLabelDS = $('signalLabelDS');
+const signalDescDS = $('signalDescDS');
+const signalBadgeGM = $('signalBadgeGM');
+const signalLabelGM = $('signalLabelGM');
+const signalDescGM = $('signalDescGM');
+const stockNameDisplay = $('stockNameDisplay');
+const priceMain = $('priceMain');
+const priceChange = $('priceChange');
+const priceHigh = $('priceHigh');
+const priceLow = $('priceLow');
+const trendDir = $('trendDir');
+const dropWarn = $('dropWarn');
+const newsList = $('newsList');
+const analysisContentDS = $('analysisContentDS');
+const analysisContentGM = $('analysisContentGM');
+const trendCanvas = $('trendCanvas');
+const tradeBtnsDS = $('tradeBtnsDS');
+const tradeBtnsGM = $('tradeBtnsGM');
+const tradeFeedbackDS = $('tradeFeedbackDS');
+const tradeFeedbackGM = $('tradeFeedbackGM');
+const totalAssets = $('totalAssets');
+const totalPnl = $('totalPnl');
+const availCash = $('availCash');
+const marketValue = $('marketValue');
+const tradeCount = $('tradeCount');
+const buyCount = $('buyCount');
+const sellCount = $('sellCount');
+const winCount = $('winCount');
+const loseCount = $('loseCount');
+const holdingsContainer = $('holdingsContainer');
+const tradeHistory = $('tradeHistory');
+
+// ==================== DYNAMIC STOCK TABS ====================
+const DEFAULT_STOCKS = ['中天科技', '宁德时代', '华丰科技', '拓维信息', '海光信息'];
+const STOCKS_STORAGE_KEY = 'stock_monitor_stock_list';
+
+function loadStockList() {
+  try {
+    const saved = localStorage.getItem(STOCKS_STORAGE_KEY);
+    if (saved) { const arr = JSON.parse(saved); if (Array.isArray(arr) && arr.length > 0) return arr; }
+  } catch (e) {}
+  return [...DEFAULT_STOCKS];
+}
+
+function saveStockList(list) {
+  localStorage.setItem(STOCKS_STORAGE_KEY, JSON.stringify(list));
+}
+
+let stockList = loadStockList();
+
+function renderPresetBtns() {
+  const container = $('presetBtns');
+  container.innerHTML = stockList.map(s => {
+    const isDefault = DEFAULT_STOCKS.includes(s);
+    const cls = ['preset-btn', s === currentStock ? 'active' : '', isDefault ? 'default' : ''].filter(Boolean).join(' ');
+    const removeBtn = isDefault ? '' : '<button class="btn-remove">&times;</button>';
+    return `<button class="${cls}" data-stock="${escapeHtml(s)}">${escapeHtml(s)}${removeBtn}</button>`;
+  }).join('');
+}
+
+$('presetBtns').addEventListener('click', e => {
+  const removeBtn = e.target.closest('.btn-remove');
+  if (removeBtn) {
+    e.stopPropagation();
+    const btn = removeBtn.closest('.preset-btn');
+    const name = btn.dataset.stock;
+    stockList = stockList.filter(s => s !== name);
+    if (stockList.length === 0) stockList = [...DEFAULT_STOCKS];
+    saveStockList(stockList);
+    if (currentStock === name) {
+      currentStock = stockList[0];
+      stockInput.value = currentStock;
+    }
+    renderPresetBtns();
+    if (currentStock === stockList[0] && lastResponseData && lastResponseData.stock !== currentStock) {
+      doRefresh();
+    }
+    return;
+  }
+
+  const btn = e.target.closest('.preset-btn');
+  if (!btn) return;
+  currentStock = btn.dataset.stock;
+  stockInput.value = currentStock;
+  renderPresetBtns();
+  doRefresh();
+});
+
+function addStock(name) {
+  const trimmed = name.trim();
+  if (!trimmed) return;
+  // Check duplicate
+  if (stockList.some(s => s === trimmed || s === name)) {
+    // Already exists, just switch to it
+    currentStock = stockList.find(s => s === trimmed || s === name);
+    stockInput.value = currentStock;
+    renderPresetBtns();
+    doRefresh();
+    return;
+  }
+  stockList.push(trimmed);
+  saveStockList(stockList);
+  currentStock = trimmed;
+  stockInput.value = currentStock;
+  renderPresetBtns();
+  doRefresh();
+}
+
+stockInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    addStock(stockInput.value);
+  }
+});
+
+$('btnAdd').addEventListener('click', () => {
+  addStock(stockInput.value);
+});
+
+// Init preset buttons
+renderPresetBtns();
+
+// ==================== MODEL TIER TOGGLE ====================
+function setModelTier(tier) {
+  currentModelTier = tier;
+  localStorage.setItem(TIER_STORAGE_KEY, tier);
+  document.querySelectorAll('.tier-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tier === tier);
+  });
+}
+$('modelTierToggle').addEventListener('click', e => {
+  const btn = e.target.closest('.tier-btn');
+  if (!btn) return;
+  setModelTier(btn.dataset.tier);
+});
+setModelTier(currentModelTier);
+
+// ==================== MARKET HOURS CHECK ====================
+function isInMarketHours() {
+  const now = new Date();
+  // Convert to Beijing time (A-share market timezone)
+  const bj = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Shanghai' }));
+  const day = bj.getDay(); // 0=Sun, 6=Sat
+  if (day === 0 || day === 6) return false;
+  const totalMin = bj.getHours() * 60 + bj.getMinutes();
+  return totalMin >= 9 * 60 + 30 && totalMin < 15 * 60;
+}
+
+function getMarketStatusText() {
+  if (isInMarketHours()) return { text: '交易中 · 自动刷新运行中', cls: 'active' };
+  const now = new Date();
+  const bj = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Shanghai' }));
+  const day = bj.getDay();
+  if (day === 0 || day === 6) return { text: '周末休市 · 自动刷新待机', cls: 'standby' };
+  const totalMin = bj.getHours() * 60 + bj.getMinutes();
+  if (totalMin < 9 * 60 + 30) return { text: '盘前等待 · 自动刷新待机', cls: 'standby' };
+  return { text: '已收盘 · 自动刷新待机', cls: 'standby' };
+}
+
+// ==================== AUTO REFRESH ====================
+const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 分钟
+
+function updateRefreshStatus() {
+  const status = getMarketStatusText();
+  const el = $('autoRefreshStatus');
+  el.textContent = status.text;
+  el.className = 'refresh-status ' + status.cls;
+}
+
+function setupAutoRefresh() {
+  updateRefreshStatus();
+  if (autoRefreshTimer) { clearInterval(autoRefreshTimer); autoRefreshTimer = null; }
+  autoRefreshTimer = setInterval(() => {
+    updateRefreshStatus();
+    if (!isLoading && isInMarketHours()) doRefresh(true);
+  }, REFRESH_INTERVAL);
+}
+setupAutoRefresh();
+
+// ==================== API CALL ====================
+async function doRefresh(isAuto = false) {
+  if (isLoading) return;
+  isLoading = true;
+
+  btnRefresh.classList.add('loading');
+  if (!isAuto) {
+    analysisContentDS.innerHTML = '<div class="loading-skeleton" style="padding:20px;text-align:center;color:var(--text-secondary);">⏳ DeepSeek 分析中…</div>';
+    analysisContentGM.innerHTML = '<div class="loading-skeleton" style="padding:20px;text-align:center;color:var(--text-secondary);">⏳ Gemini 分析中…</div>';
+  }
+
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 130000);
+
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stockName: currentStock, modelTier: currentModelTier }),
+      signal: controller.signal
+    });
+
+    clearTimeout(timeoutId);
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      throw new Error(`API 请求失败 (${response.status}): ${errText || response.statusText}`);
+    }
+
+    const data = await response.json();
+    if (data.error) throw new Error(data.error);
+
+    // data = { stockName, stockCode, market, realtime, history, aiResponse, timestamp }
+    const realtime = data.realtime || {};
+    const history = data.history || [];
+    const aiText = data.aiResponse || '';
+    const gmText = data.geminiResponse || '';
+
+    // Cache to localStorage
+    const cacheData = {
+      stock: currentStock,
+      stockCode: data.stockCode,
+      market: data.market,
+      realtime: realtime,
+      history: history,
+      aiResponse: aiText,
+      geminiResponse: gmText,
+      dsSignal: data.dsSignal || '',
+      gmSignal: data.gmSignal || '',
+      timestamp: Date.now()
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cacheData));
+    lastResponseData = cacheData;
+
+    renderAll(realtime, history, aiText, gmText, data.stockName || currentStock, data.stockCode || '',
+              data.dsSignal || '', data.gmSignal || '');
+    lastUpdate.textContent = new Date().toLocaleString('zh-CN');
+    cachedBadge.style.display = 'none';
+    fetchAccount();  // refresh portfolio prices
+
+    // 前端驱动自动交易（使用已验证的 parseAiText）
+    const dsParsed = parseAiText(aiText);
+    const gmParsed = parseAiText(gmText);
+    const autoDecision = autoTradeFromSignals(dsParsed.signalRaw, gmParsed.signalRaw);
+    if (autoDecision) {
+      await executeTrade(autoDecision.signal, 'Auto', autoDecision.multiplier || 1.0);
+    }
+
+  } catch (err) {
+    console.error('刷新失败:', err);
+    if (err.name === 'AbortError') {
+      showError('请求超时（130秒），请稍后重试。');
+    } else if (err.message.includes('Failed to fetch') || err.message.includes('NetworkError')) {
+      showError('网络连接失败。请确保已启动代理服务器：运行 <code>python server.py</code>，然后通过 <code>http://localhost:8080</code> 访问此页面。');
+    } else {
+      showError(err.message);
+    }
+  } finally {
+    isLoading = false;
+    btnRefresh.classList.remove('loading');
+  }
+}
+
+function showError(msg) {
+  analysisContentDS.innerHTML = `<div class="error-state">❌ ${escapeHtml(msg)}</div>`;
+  analysisContentGM.innerHTML = `<div class="error-state">❌ ${escapeHtml(msg)}</div>`;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ==================== RESPONSE PARSER ====================
+function parseAiText(text) {
+  const result = {
+    signal: null,
+    signalRaw: '',
+    trendDirection: '',
+    warning: false,
+    warningText: '',
+    news: [],
+    analysis: '',
+    raw: text
+  };
+
+  // Check for urgent warning at the beginning
+  const urgentMatch = text.match(/⚠️⚠️⚠️\s*紧急警告[：:]\s*(.+?)(?:⚠️⚠️⚠️)?/);
+  if (urgentMatch) {
+    result.warningText = urgentMatch[1].trim();
+  }
+
+  // Parse signal — look for the signal keywords
+  const signalPatterns = [
+    { regex: /(?:信号[：:]\s*|(?:^|\n)\s*[\*\#\s]*)(大买)/, signal: '大买', cls: 'big-buy' },
+    { regex: /(?:信号[：:]\s*|(?:^|\n)\s*[\*\#\s]*)(买半仓)/, signal: '买半仓', cls: 'buy-half' },
+    { regex: /(?:信号[：:]\s*|(?:^|\n)\s*[\*\#\s]*)(?<![大])买(?![入半仓])/, signal: '买', cls: 'buy' },
+    { regex: /(?:信号[：:]\s*|(?:^|\n)\s*[\*\#\s]*)(急卖)/, signal: '急卖', cls: 'urgent' },
+    { regex: /(?:信号[：:]\s*|(?:^|\n)\s*[\*\#\s]*)(卖半仓)/, signal: '卖半仓', cls: 'sell-half' },
+    { regex: /(?:信号[：:]\s*|(?:^|\n)\s*[\*\#\s]*)(?<![急])卖(?![出半仓])/, signal: '卖', cls: 'sell' },
+    { regex: /(?:信号[：:]\s*|(?:^|\n)\s*[\*\#\s]*)(持有)/, signal: '持有', cls: 'hold' },
+    { regex: /(?:信号[：:]\s*|(?:^|\n)\s*[\*\#\s]*)(观望)/, signal: '观望', cls: 'wait' },
+  ];
+  for (const pat of signalPatterns) {
+    if (pat.regex.test(text)) {
+      result.signal = pat.cls;
+      result.signalRaw = pat.signal;
+      break;
+    }
+  }
+
+  // Parse 10-minute trend direction
+  const trendMatch = text.match(/(?:10分钟走势|走势判断)[^\n]*?([上涨下荡跌震]+)/);
+  if (trendMatch) { result.trendDirection = trendMatch[1]; }
+
+  // Parse warning section
+  const warnMatch = text.match(/(?:10分钟跌幅超2%警告|跌幅超2%|跌幅警告)[^\n]*?(是)/);
+  if (warnMatch || urgentMatch) {
+    result.warning = true;
+  }
+
+  // Parse news items
+  const newsSection = text.match(/##\s*今日消息\s*\n([\s\S]*?)(?=##\s|\Z)/i);
+  if (newsSection) {
+    const lines = newsSection[1].split('\n').filter(l => l.trim());
+    result.news = lines.map(l => l.replace(/^[\s\-*•\d]+/, '').trim()).filter(l => l.length > 5);
+  }
+
+  // Parse analysis section
+  const analysisSection = text.match(/##\s*分析推理\s*\n([\s\S]*?)(?=\Z)/i);
+  if (analysisSection) {
+    result.analysis = analysisSection[1].trim();
+  } else {
+    // Fallback: everything after news section
+    result.analysis = text;
+  }
+
+  return result;
+}
+
+// ==================== TRADING ====================
+let accountData = null;  // latest account snapshot
+
+async function fetchAccount() {
+  try {
+    const resp = await fetch('/api/account');
+    if (resp.ok) {
+      accountData = await resp.json();
+      renderAccount(accountData);
+    }
+  } catch (e) { console.error('获取账户信息失败:', e); }
+}
+
+function autoTradeFromSignals(dsRaw, gmRaw) {
+  const buySet = new Set(['大买', '买半仓', '买']);
+  const sellSet = new Set(['急卖', '卖半仓', '卖']);
+  const dsBuy = buySet.has(dsRaw), dsSell = sellSet.has(dsRaw);
+  const gmBuy = buySet.has(gmRaw), gmSell = sellSet.has(gmRaw);
+
+  // 冲突：一方买一方卖 → 不交易
+  if ((dsBuy && gmSell) || (dsSell && gmBuy)) return null;
+
+  if (dsBuy || gmBuy) {
+    const ratio = { '大买': 0.4, '买半仓': 0.2, '买': 0.1 };
+    const signals = [];
+    if (dsBuy) signals.push(dsRaw);
+    if (gmBuy) signals.push(gmRaw);
+    const best = signals.reduce((a, b) => (ratio[a] || 0) > (ratio[b] || 0) ? a : b);
+    const multiplier = (dsBuy && gmBuy) ? 2.0 : 1.0;  // 双方一致买入 → 数量翻倍
+    return { action: 'buy', signal: best, multiplier };
+  }
+  if (dsSell || gmSell) {
+    const ratio = { '急卖': 1.0, '卖半仓': 0.5, '卖': 0.3 };
+    const signals = [];
+    if (dsSell) signals.push(dsRaw);
+    if (gmSell) signals.push(gmRaw);
+    const best = signals.reduce((a, b) => (ratio[a] || 0) > (ratio[b] || 0) ? a : b);
+    const multiplier = (dsSell && gmSell) ? 2.0 : 1.0;  // 双方一致卖出 → 数量翻倍
+    return { action: 'sell', signal: best, multiplier };
+  }
+  return null;
+}
+
+async function executeTrade(signalRaw, source, multiplier = 1.0) {
+  const realtime = lastResponseData?.realtime;
+  const price = realtime && !realtime.suspended ? realtime.price : 0;
+  if (!signalRaw || price <= 0) {
+    alert('无法交易：缺少价格数据或信号');
+    return;
+  }
+  const body = JSON.stringify({
+    stockName: currentStock,
+    stockCode: lastResponseData?.stockCode || '',
+    market: lastResponseData?.market || '',
+    price: price,
+    signal: signalRaw,
+    source: source,
+    multiplier: multiplier,
+  });
+  try {
+    const resp = await fetch('/api/trade', { method: 'POST', headers: {'Content-Type':'application/json'}, body });
+    const result = await resp.json();
+    if (result.ok) {
+      const msg = result.message || (result.action === 'hold' ? '不操作' : '交易成功');
+      const color = 'var(--green)';
+      if (result.account) { accountData = result.account; renderAccount(accountData); }
+      // 显示到两个模型的 feedback 区域
+      [tradeFeedbackDS, tradeFeedbackGM].forEach(el => {
+        el.textContent = '🤖 自动' + msg;
+        el.style.color = color;
+      });
+      setTimeout(() => {
+        tradeFeedbackDS.textContent = '';
+        tradeFeedbackGM.textContent = '';
+      }, 5000);
+    } else {
+      [tradeFeedbackDS, tradeFeedbackGM].forEach(el => {
+        el.textContent = '❌ ' + (result.error || '交易失败');
+        el.style.color = 'var(--red)';
+      });
+    }
+  } catch (e) {
+    console.error('交易失败:', e);
+  }
+}
+
+async function resetAccount() {
+  if (!confirm('确定要重置交易账户吗？所有持仓和交易记录将被清除。')) return;
+  try {
+    await fetch('/api/account/reset', { method: 'POST' });
+    await fetchAccount();
+  } catch (e) { console.error('重置失败:', e); }
+}
+
+function renderAccount(data) {
+  const pnlClass = data.totalPnl >= 0 ? 'up' : 'down';
+  totalAssets.textContent = '¥' + data.totalAssets.toLocaleString();
+  totalPnl.textContent = (data.totalPnl >= 0 ? '+' : '') + data.totalPnl.toLocaleString();
+  totalPnl.className = 'stat-val ' + pnlClass;
+  availCash.textContent = '¥' + data.cash.toLocaleString();
+  marketValue.textContent = '¥' + data.marketValue.toLocaleString();
+  tradeCount.textContent = data.tradeCount;
+  buyCount.textContent = data.buyCount;
+  sellCount.textContent = data.sellCount;
+  winCount.textContent = data.winCount;
+  loseCount.textContent = data.loseCount;
+
+  // Holdings table
+  if (data.holdings && data.holdings.length > 0) {
+    let html = '<table class="holdings-table"><thead><tr><th>股票</th><th>数量</th><th>均价</th><th>现价</th><th>市值</th><th>盈亏</th></tr></thead><tbody>';
+    for (const h of data.holdings) {
+      const pnlC = h.pnl >= 0 ? 'up' : 'down';
+      html += `<tr>
+        <td><strong>${escapeHtml(h.name)}</strong><br><span style="font-size:11px;color:var(--text-secondary);">${h.code}</span></td>
+        <td>${h.qty} 股</td>
+        <td>¥${h.avgPrice.toFixed(2)}</td>
+        <td>¥${h.curPrice.toFixed(2)}</td>
+        <td>¥${h.marketValue.toLocaleString()}</td>
+        <td class="${pnlC}">${h.pnl >= 0 ? '+' : ''}${h.pnl.toFixed(2)}<br><span style="font-size:11px;">(${h.pnlPct >= 0 ? '+' : ''}${h.pnlPct}%)</span></td>
+      </tr>`;
+    }
+    html += '</tbody></table>';
+    holdingsContainer.innerHTML = html;
+  } else {
+    holdingsContainer.innerHTML = '<div class="holdings-empty">暂无持仓</div>';
+  }
+
+  // Trade history
+  if (data.trades && data.trades.length > 0) {
+    tradeHistory.innerHTML = [...data.trades].reverse().map(t => {
+      const cls = t.action === 'buy' ? 'buy' : 'sell';
+      const label = t.action === 'buy' ? '买入' : '卖出';
+      return `<div class="trade-history-item">
+        <span class="tag ${cls}">${label}</span>
+        <span>${t.time}</span>
+        <span><strong>${escapeHtml(t.stock)}</strong> ${t.qty}股 @¥${t.price.toFixed(2)}</span>
+        <span style="margin-left:auto;color:var(--text-secondary);">${t.signal} · ${t.source}</span>
+      </div>`;
+    }).join('');
+  } else {
+    tradeHistory.innerHTML = '<div class="holdings-empty">暂无交易</div>';
+  }
+}
+
+function renderTradeButtons(signalRaw, source) {
+  const container = source === 'DeepSeek' ? tradeBtnsDS : tradeBtnsGM;
+  const feedback = source === 'DeepSeek' ? tradeFeedbackDS : tradeFeedbackGM;
+  feedback.textContent = '';
+  if (!signalRaw || signalRaw === '持有' || signalRaw === '观望') {
+    container.innerHTML = signalRaw
+      ? `<span style="font-size:12px;color:var(--text-secondary);">信号: ${signalRaw} → 无需操作</span>`
+      : '';
+    return;
+  }
+  const isBuy = signalRaw.includes('买');
+  const cls = isBuy ? 'buy' : 'sell';
+  const label = isBuy ? `💰 按「${signalRaw}」买入` : `📤 按「${signalRaw}」卖出`;
+  container.innerHTML = `<button class="trade-btn ${cls}" onclick="executeTrade('${signalRaw}','${source}')">${label}</button>`;
+}
+
+// ==================== RENDER ====================
+function renderAll(realtime, history, aiText, gmText, stockName, stockCode, isCached = false,
+                         dsSignal = '', gmSignal = '') {
+  const aiData = parseAiText(aiText || '');
+  const gmData = parseAiText(gmText || '');
+
+  function renderSignal(data, text, badgeEl, labelEl) {
+    if (data.signal) {
+      badgeEl.className = 'signal-badge ' + data.signal;
+      badgeEl.textContent = data.signalRaw;
+      const labels = { '大买': '强烈看多 · 建议买入', '买半仓': '看多 · 建议半仓买入', '买': '看多 · 可考虑买入', '持有': '趋势良好 · 继续持有', '观望': '方向不明 · 建议观望', '卖半仓': '看空 · 建议半仓卖出', '卖': '看空 · 考虑卖出', '急卖': '紧急看空 · 建议立即卖出' };
+      labelEl.textContent = labels[data.signalRaw] || '';
+    } else {
+      badgeEl.className = 'signal-badge';
+      badgeEl.textContent = '—';
+      labelEl.textContent = text ? '未识别信号' : '等待分析…';
+    }
+  }
+
+  // -------- Stock name --------
+  stockNameDisplay.innerHTML = `${escapeHtml(stockName || currentStock)}<span class="stock-code">${escapeHtml(stockCode || '')}</span>`;
+
+  // -------- Price (from REAL data) -------
+  const hasReal = realtime && !realtime.suspended && realtime.price > 0;
+  if (hasReal) {
+    priceMain.textContent = '¥ ' + realtime.price.toFixed(2);
+    const chg = realtime.changePercent || 0;
+    const isUp = chg >= 0;
+    priceChange.className = 'price-change ' + (isUp ? 'up' : 'down');
+    priceChange.textContent = (isUp ? '▲ ' : '▼ ') + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%';
+    priceHigh.textContent = '¥ ' + realtime.high.toFixed(2);
+    priceLow.textContent = '¥ ' + realtime.low.toFixed(2);
+  } else if (realtime && realtime.suspended) {
+    priceMain.textContent = '停牌';
+    priceChange.className = 'price-change';
+    priceChange.textContent = '停牌中';
+    priceHigh.textContent = '—';
+    priceLow.textContent = '—';
+  } else {
+    priceMain.textContent = '—';
+    priceChange.className = 'price-change';
+    priceChange.textContent = '无数据';
+    priceHigh.textContent = '—';
+    priceLow.textContent = '—';
+  }
+
+  // -------- DeepSeek Signal --------
+  renderSignal(aiData, aiText, signalBadgeDS, signalLabelDS);
+  signalDescDS.textContent = dsSignal ? `识别信号: ${dsSignal}` : '';
+  renderTradeButtons(dsSignal || aiData.signalRaw, 'DeepSeek');
+
+  // -------- Gemini Signal --------
+  renderSignal(gmData, gmText, signalBadgeGM, signalLabelGM);
+  signalDescGM.textContent = gmSignal ? `识别信号: ${gmSignal}` : '';
+  renderTradeButtons(gmSignal || gmData.signalRaw, 'Gemini');
+
+  // -------- Trend direction --------
+  trendDir.textContent = aiData.trendDirection || (hasReal ? (realtime.changePercent >= 0 ? '上涨' : '下跌') : '—');
+
+  // -------- 10-min drop warning (check real history) --------
+  let real10MinDrop = false, real10MinDropPct = 0;
+  if (history && history.length >= 2) {
+    const firstPrice = history[0].price, lastPrice = history[history.length - 1].price;
+    if (firstPrice > 0) {
+      real10MinDropPct = ((lastPrice - firstPrice) / firstPrice) * 100;
+      if (real10MinDropPct <= -2) real10MinDrop = true;
+    }
+  }
+  const hasWarning = aiData.warning || gmData.warning || real10MinDrop;
+  if (hasWarning) {
+    dropWarn.textContent = '⚠ 是 (' + real10MinDropPct.toFixed(1) + '%)';
+    dropWarn.style.color = 'var(--red)';
+    dropWarn.style.fontWeight = '700';
+  } else {
+    dropWarn.textContent = '无';
+    dropWarn.style.color = 'var(--green)';
+    dropWarn.style.fontWeight = '600';
+  }
+
+  // -------- Alert banner --------
+  if (hasWarning) {
+    alertBanner.classList.add('visible');
+    alertDetail.textContent = aiData.warningText || `${stockName || currentStock} 10分钟内跌超2%！当前跌幅: ${real10MinDropPct.toFixed(1)}%`;
+  } else {
+    alertBanner.classList.remove('visible');
+  }
+
+  // -------- News (merge from both AIs) --------
+  const mergedNews = [...new Set([...(aiData.news || []), ...(gmData.news || [])])];
+  if (mergedNews.length > 0) {
+    newsList.innerHTML = mergedNews.map(n => `<li>${escapeHtml(n)}</li>`).join('');
+  } else if (aiText || gmText) {
+    newsList.innerHTML = '<li class="news-empty">AI 未识别到新闻，请查看下方分析</li>';
+  } else {
+    newsList.innerHTML = '<li class="news-empty">等待数据…</li>';
+  }
+
+  // -------- AI Analysis (DeepSeek side) --------
+  if (aiData.analysis) {
+    analysisContentDS.innerHTML = markdownToHtml(aiData.analysis);
+  } else if (aiText) {
+    analysisContentDS.innerHTML = markdownToHtml(aiText);
+  } else {
+    analysisContentDS.innerHTML = '<div class="empty-state"><div class="empty-text">DeepSeek 分析内容为空</div></div>';
+  }
+
+  // -------- AI Analysis (Gemini side) --------
+  if (gmData.analysis) {
+    analysisContentGM.innerHTML = markdownToHtml(gmData.analysis);
+  } else if (gmText) {
+    analysisContentGM.innerHTML = markdownToHtml(gmText);
+  } else {
+    analysisContentGM.innerHTML = '<div class="empty-state"><div class="empty-text">Gemini 分析内容为空</div></div>';
+  }
+
+  // -------- Trend Chart --------
+  drawTrendChart(history, realtime, aiData);
+
+  if (isCached) cachedBadge.style.display = 'inline-block';
+}
+
+// ==================== TREND CHART ====================
+function drawTrendChart(history, realtime, aiData) {
+  const canvas = trendCanvas;
+  const container = canvas.parentElement;
+  const dpr = window.devicePixelRatio || 1;
+
+  const rect = container.getBoundingClientRect();
+  const w = rect.width, h = rect.height;
+  if (w === 0 || h === 0) return;
+
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, w, h);
+
+  const pad = { top: 30, right: 20, bottom: 35, left: 45 };
+  const plotW = w - pad.left - pad.right, plotH = h - pad.top - pad.bottom;
+
+  // Build points from real history data
+  let historyPoints = [];
+  if (history && history.length >= 2) {
+    const parseTime = t => { const p = t.split(':'); return (+p[0]*3600 + +p[1]*60 + (+p[2]||0)); };
+    const times = history.map(h => parseTime(h.time));
+    const tMin = times[0], tRange = (times[times.length-1] - tMin) || 1;
+    historyPoints = history.map((h, i) => ({ time: h.time, price: h.price, xFrac: (times[i]-tMin)/tRange }));
+  }
+
+  let points = [];
+  if (historyPoints.length >= 2) {
+    points = historyPoints.map(hp => ({ x: pad.left + hp.xFrac * plotW, y: hp.price }));
+  } else if (realtime && realtime.price > 0 && !realtime.suspended) {
+    const cur = realtime.price, open = realtime.open || cur, chg = realtime.changePercent || 0;
+    const n = 20;
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1);
+      let val = open + (cur - open) * t + (Math.random() - (chg >= 0 ? 0.3 : 0.7)) * Math.abs(cur - open) * 0.5;
+      val = Math.max(cur * 0.98, Math.min(cur * 1.02, val));
+      points.push({ x: pad.left + t * plotW, y: val });
+    }
+  } else if (aiData && aiData.trendDirection) {
+    const base = 10, range = base * 0.02;
+    for (let i = 0; i < 20; i++) {
+      const t = i / 19;
+      let val = aiData.trendDirection.includes('涨') ? base*0.99 + t*base*0.02 + (Math.random()-0.5)*range
+              : aiData.trendDirection.includes('跌') ? base*1.01 - t*base*0.02 + (Math.random()-0.5)*range
+              : base + (Math.random()-0.5)*range;
+      points.push({ x: pad.left + t * plotW, y: val });
+    }
+  } else {
+    ctx.fillStyle = '#8899aa';
+    ctx.font = '14px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('等待数据以绘制走势曲线', w/2, h/2);
+    ctx.textAlign = 'start';
+    return;
+  }
+
+  const yVals = points.map(p => p.y);
+  const yMin = Math.min(...yVals) - Math.abs(yVals[0])*0.003;
+  const yMax = Math.max(...yVals) + Math.abs(yVals[0])*0.003;
+  const yRange = yMax - yMin || 1;
+  const yPx = y => pad.top + plotH - ((y - yMin) / yRange) * plotH;
+
+  // Grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 0.5;
+  for (let i = 0; i <= 4; i++) {
+    const gy = pad.top + (plotH/4)*i;
+    ctx.beginPath(); ctx.moveTo(pad.left, gy); ctx.lineTo(w-pad.right, gy); ctx.stroke();
+    ctx.fillStyle = '#8899aa'; ctx.font = '10px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText((yMax - (yRange/4)*i).toFixed(2), 4, gy+4);
+  }
+  // Time labels
+  ctx.fillStyle = '#8899aa';
+  if (historyPoints.length >= 2) {
+    ctx.fillText(historyPoints[0].time, pad.left, h-4);
+    ctx.textAlign = 'right'; ctx.fillText(historyPoints[historyPoints.length-1].time, w-pad.right, h-4); ctx.textAlign = 'start';
+  } else { ctx.fillText('开盘', pad.left, h-4); ctx.textAlign = 'right'; ctx.fillText('当前', w-pad.right, h-4); ctx.textAlign = 'start'; }
+
+  const firstP = points[0].y, lastP = points[points.length-1].y, isUp = lastP >= firstP;
+  const gradient = ctx.createLinearGradient(0, pad.top, 0, pad.top+plotH);
+  if (isUp) { gradient.addColorStop(0, 'rgba(0,212,170,0.35)'); gradient.addColorStop(1, 'rgba(0,212,170,0.01)'); }
+  else { gradient.addColorStop(0, 'rgba(255,71,87,0.35)'); gradient.addColorStop(1, 'rgba(255,71,87,0.01)'); }
+  ctx.beginPath(); ctx.moveTo(pad.left, pad.top+plotH);
+  points.forEach(p => ctx.lineTo(p.x, yPx(p.y)));
+  ctx.lineTo(points[points.length-1].x, pad.top+plotH); ctx.closePath();
+  ctx.fillStyle = gradient; ctx.fill();
+
+  ctx.beginPath();
+  ctx.strokeStyle = isUp ? 'var(--green)' : 'var(--red)'; ctx.lineWidth = 2;
+  ctx.shadowColor = isUp ? 'rgba(0,212,170,0.6)' : 'rgba(255,71,87,0.6)'; ctx.shadowBlur = 8;
+  points.forEach((p, i) => { i === 0 ? ctx.moveTo(p.x, yPx(p.y)) : ctx.lineTo(p.x, yPx(p.y)); });
+  ctx.stroke(); ctx.shadowBlur = 0;
+
+  const step = Math.max(1, Math.floor(points.length/8));
+  points.forEach((p, i) => {
+    if (i % step === 0 || i === points.length-1) {
+      ctx.beginPath(); ctx.arc(p.x, yPx(p.y), i===points.length-1 ? 5 : 2.5, 0, Math.PI*2);
+      ctx.fillStyle = isUp ? 'var(--green)' : 'var(--red)'; ctx.fill();
+      ctx.strokeStyle = 'var(--bg-card)'; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+  });
+
+  const lp = points[points.length-1], lx = lp.x, ly = yPx(lp.y);
+  const label = '¥' + lp.y.toFixed(2), labelW = ctx.measureText(label).width + 10;
+  ctx.fillStyle = isUp ? 'rgba(0,212,170,0.85)' : 'rgba(255,71,87,0.85)';
+  ctx.beginPath(); ctx.roundRect(lx-labelW/2, ly-28, labelW, 22, 4); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(label, lx, ly-13); ctx.textAlign = 'start';
+}
+
+// ==================== MARKDOWN TO HTML ====================
+function markdownToHtml(md) {
+  let html = escapeHtml(md);
+
+  // Horizontal rules
+  html = html.replace(/^---+\s*$/gm, '<hr style="border-color:var(--border);margin:12px 0;">');
+
+  // Headings
+  html = html.replace(/^#### (.+)$/gm, '<h4>$1</h4>');
+  html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+  html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+
+  // Bold
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
+  // Unordered lists
+  html = html.replace(/^[\-\*] (.+)$/gm, '<li>$1</li>');
+  html = html.replace(/((?:<li>.*<\/li>\n?)+)/g, '<ul>$1</ul>');
+
+  // Ordered lists
+  html = html.replace(/^\d+\.\s+(.+)$/gm, '<li>$1</li>');
+
+  // Line breaks
+  html = html.replace(/\n\n/g, '</p><p>');
+  html = html.replace(/\n/g, '<br>');
+
+  // Wrap in paragraph
+  html = '<p>' + html + '</p>';
+
+  // Clean up empty paragraphs
+  html = html.replace(/<p>\s*<\/p>/g, '');
+  html = html.replace(/<p><h(\d)>/g, '<h$1>');
+  html = html.replace(/<\/h(\d)><\/p>/g, '</h$1>');
+  html = html.replace(/<p><ul>/g, '<ul>');
+  html = html.replace(/<\/ul><\/p>/g, '</ul>');
+
+  // Highlight warning keywords
+  html = html.replace(/(紧急|警告|⚠|跌幅超|风险|暴跌|急跌)/g, '<em>$1</em>');
+
+  return html;
+}
+
+// ==================== INITIALIZATION ====================
+function init() {
+  // Restore from localStorage (for F5 reload)
+  const cached = localStorage.getItem(STORAGE_KEY);
+  if (cached) {
+    try {
+      const cacheData = JSON.parse(cached);
+      if (cacheData.aiResponse || cacheData.realtime) {
+        currentStock = cacheData.stock || currentStock;
+        stockInput.value = currentStock;
+        lastResponseData = cacheData;
+        renderAll(cacheData.realtime, cacheData.history, cacheData.aiResponse, cacheData.geminiResponse || '', cacheData.stock, cacheData.stockCode, true,
+                  cacheData.dsSignal || '', cacheData.gmSignal || '');
+        lastUpdate.textContent = new Date(cacheData.timestamp).toLocaleString('zh-CN');
+        cachedBadge.style.display = 'inline-block';
+      }
+    } catch (e) {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  }
+
+  stockInput.value = currentStock;
+  renderPresetBtns();
+
+  if (!lastResponseData) doRefresh();
+  fetchAccount();
+
+  window.addEventListener('resize', () => {
+    if (lastResponseData) {
+      drawTrendChart(lastResponseData.history, lastResponseData.realtime, parseAiText(lastResponseData.aiResponse || ''));
+    }
+  });
+}
+
+// roundRect polyfill
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+    if (typeof r === 'number') r = { tl: r, tr: r, br: r, bl: r };
+    this.beginPath();
+    this.moveTo(x + r.tl, y);
+    this.lineTo(x + w - r.tr, y);
+    this.quadraticCurveTo(x + w, y, x + w, y + r.tr);
+    this.lineTo(x + w, y + h - r.br);
+    this.quadraticCurveTo(x + w, y + h, x + w - r.br, y + h);
+    this.lineTo(x + r.bl, y + h);
+    this.quadraticCurveTo(x, y + h, x, y + h - r.bl);
+    this.lineTo(x, y + r.tl);
+    this.quadraticCurveTo(x, y, x + r.tl, y);
+    this.closePath();
+  };
+}
+
+init();
+</script>
+
+</body>
+</html>
